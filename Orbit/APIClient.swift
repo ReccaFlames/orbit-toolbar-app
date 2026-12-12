@@ -16,10 +16,10 @@ struct InboxItem: Codable, Identifiable {
 
 struct UserTask: Codable, Identifiable {
     let id: Int
-    let title: String
-    let category: String
-    let is_completed: Bool
-    let due_date: String?
+    var title: String
+    var category: String
+    var is_completed: Bool
+    var due_date: String?
     let created_at: String
 }
 
@@ -63,5 +63,25 @@ class APIClient {
         let url = URL(string: "\(baseURL)/api/study")!
         let (data, _) = try await URLSession.shared.data(from: url)
         return try JSONDecoder().decode([StudySession].self, from: data)
+    }
+    
+    func updateTask(id: Int, isCompleted: Bool) async throws {
+        let url = URL(string: "\(baseURL)/api/tasks/\(id)")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        
+        let body: [String: Any] = ["is_completed": isCompleted]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        
+        _ = try await URLSession.shared.data(for: request)
+    }
+
+    func deleteTask(id: Int) async throws {
+        let url = URL(string: "\(baseURL)/api/tasks/\(id)")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        
+        _ = try await URLSession.shared.data(for: request)
     }
 }

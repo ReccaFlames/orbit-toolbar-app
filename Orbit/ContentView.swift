@@ -57,34 +57,66 @@ struct ContentView: View {
             }
             
             // Tasks Tab
-            VStack {
+            VStack(spacing: 0) {
                 Text("Tasks")
                     .font(.title2)
                     .bold()
-                    .padding(.bottom)
+                    .padding(.bottom, 8)
                 
                 if tasks.isEmpty {
-                    Text("No tasks yet")
-                        .foregroundColor(.secondary)
+                    // Encouraging Empty State
+                    VStack(spacing: 12) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 40))
+                            .foregroundColor(.green.opacity(0.7))
+                        Text("All caught up!")
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                        Text("Enjoy your evening with your wife 🍷")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List {
                         ForEach(tasks) { task in
                             HStack {
+                                // Native macOS Checkbox Toggle
+                                Toggle(isOn: Binding(
+                                    get: { task.is_completed },
+                                    set: { newValue in
+                                        Task {
+                                            // 1. Optimistic UI update
+                                            if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+                                                tasks[index].is_completed = newValue
+                                            }
+                                            // 2. Sync with backend
+                                            try? await APIClient.shared.updateTask(id: task.id, isCompleted: newValue)
+                                        }
+                                    }
+                                )) {
+                                    EmptyView() // We only want the checkbox, no text label from the Toggle itself
+                                }
+                                .toggleStyle(.checkbox)
+                                .disabled(task.is_completed) // Optional: disable toggling back if you want strict completion
+
                                 VStack(alignment: .leading) {
                                     Text(task.title)
                                         .font(.body)
+                                        .strikethrough(task.is_completed, color: .secondary)
+                                        .foregroundColor(task.is_completed ? .secondary : .primary)
                                     Text(task.category)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                 }
                                 Spacer()
-                                if task.is_completed {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundColor(.green)
-                                }
                             }
+                            .padding(.vertical, 4)
                         }
+                        .onDelete(perform: deleteTask) // Enables swipe-to-delete
                     }
+                    .listStyle(.plain) // Removes the default macOS list background for a cleaner look
                 }
             }
             .padding()
@@ -156,6 +188,21 @@ struct ContentView: View {
             studySessions = try await APIClient.shared.getStudySessions()
         } catch {
             print("Failed to load data: \(error)")
+        }
+    }
+    
+    func deleteTask(at offsets: IndexSet) {
+        // 1. Get the tasks to delete
+        let tasksToDelete = offsets.map { tasks[$0] }
+        
+        // 2. Remove them from the local UI immediately (optimistic update)
+        tasks.remove(atOffsets: offsets)
+        
+        // 3. Delete them from the backend asynchronously
+        Task {
+            for task in tasksToDelete {
+                try? await APIClient.shared.deleteTask(id: task.id)
+            }
         }
     }
 }
