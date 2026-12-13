@@ -33,6 +33,12 @@ struct StudySession: Codable, Identifiable {
     let created_at: String
 }
 
+struct StreakInfo: Codable {
+    let current_streak: Int
+    let longest_streak: Int
+    let total_sessions: Int
+}
+
 class APIClient {
     static let shared = APIClient()
     private let baseURL = "http://127.0.0.1:8000"
@@ -61,7 +67,20 @@ class APIClient {
     // Get study sessions
     func getStudySessions() async throws -> [StudySession] {
         let url = URL(string: "\(baseURL)/api/study")!
-        let (data, _) = try await URLSession.shared.data(from: url)
+        let (data, response) = try await URLSession.shared.data(from: url)
+        
+        // Check if we got a successful response
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+        
+        guard httpResponse.statusCode == 200 else {
+            // Backend returned an error (likely HTML error page)
+            let errorText = String(data: data, encoding: .utf8) ?? "Unknown error"
+            print("Backend error (status \(httpResponse.statusCode)): \(errorText.prefix(200))")
+            throw URLError(.badServerResponse)
+        }
+        
         return try JSONDecoder().decode([StudySession].self, from: data)
     }
     
@@ -83,5 +102,19 @@ class APIClient {
         request.httpMethod = "DELETE"
         
         _ = try await URLSession.shared.data(for: request)
+    }
+    
+    func deleteStudySession(id: Int) async throws {
+        let url = URL(string: "\(baseURL)/api/study/\(id)")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        
+        _ = try await URLSession.shared.data(for: request)
+    }
+
+    func getStreak() async throws -> StreakInfo {
+        let url = URL(string: "\(baseURL)/api/study/streak")!
+        let (data, _) = try await URLSession.shared.data(from: url)
+        return try JSONDecoder().decode(StreakInfo.self, from: data)
     }
 }

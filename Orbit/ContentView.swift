@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var studySessions: [StudySession] = []
     @State private var isLoading = false
     @State private var statusMessage = ""
+    @State private var streakInfo: StreakInfo?
     
     var body: some View {
         TabView {
@@ -100,7 +101,7 @@ struct ContentView: View {
                                 }
                                 .toggleStyle(.checkbox)
                                 .disabled(task.is_completed) // Optional: disable toggling back if you want strict completion
-
+                                
                                 VStack(alignment: .leading) {
                                     Text(task.title)
                                         .font(.body)
@@ -125,27 +126,85 @@ struct ContentView: View {
             }
             
             // Study Tab
-            VStack {
+            VStack(spacing: 0) {
                 Text("Study Sessions")
                     .font(.title2)
                     .bold()
-                    .padding(.bottom)
+                    .padding(.bottom, 8)
                 
                 if studySessions.isEmpty {
-                    Text("No study sessions yet")
-                        .foregroundColor(.secondary)
+                    // Encouraging Empty State
+                    VStack(spacing: 12) {
+                        Image(systemName: "book.closed")
+                            .font(.system(size: 40))
+                            .foregroundColor(.blue.opacity(0.7))
+                        Text("No study sessions yet")
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                        Text("Start with just 10 minutes today!\nYour future self will thank you 💪")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
+                    // Streak Display
+                    HStack(spacing: 16) {
+                        StreakBadge(
+                            icon: "flame.fill",
+                            value: streakInfo?.current_streak ?? 0,
+                            label: "Current",
+                            color: .orange
+                        )
+                        StreakBadge(
+                            icon: "trophy.fill",
+                            value: streakInfo?.longest_streak ?? 0,
+                            label: "Best",
+                            color: .yellow
+                        )
+                        StreakBadge(
+                            icon: "calendar",
+                            value: streakInfo?.total_sessions ?? 0,
+                            label: "Total",
+                            color: .blue
+                        )
+                    }
+                    .padding(.bottom, 12)
+                    
                     List {
                         ForEach(studySessions) { session in
-                            VStack(alignment: .leading) {
-                                Text(session.topic ?? "No topic")
-                                    .font(.body)
-                                Text(session.date)
+                            VStack(alignment: .leading, spacing: 6) {
+                                // Topic header
+                                HStack {
+                                    Image(systemName: "book.fill")
+                                        .foregroundColor(.blue)
+                                    Text(session.topic ?? "Study Session")
+                                        .font(.headline)
+                                    Spacer()
+                                }
+                                
+                                // Date
+                                Text(formatDate(session.date))
                                     .font(.caption)
                                     .foregroundColor(.secondary)
+                                
+                                // LeetCode link if available
+                                if let urlString = session.leetcode_problem_url,
+                                   let url = URL(string: urlString) {
+                                    Link(destination: url) {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "link")
+                                            Text("View LeetCode Problem")
+                                        }
+                                        .font(.caption)
+                                    }
+                                }
                             }
+                            .padding(.vertical, 4)
                         }
+                        .onDelete(perform: deleteStudySession)
                     }
+                    .listStyle(.plain)
                 }
             }
             .padding()
@@ -186,6 +245,7 @@ struct ContentView: View {
         do {
             tasks = try await APIClient.shared.getTasks()
             studySessions = try await APIClient.shared.getStudySessions()
+            await loadStreak()
         } catch {
             print("Failed to load data: \(error)")
         }
@@ -204,5 +264,67 @@ struct ContentView: View {
                 try? await APIClient.shared.deleteTask(id: task.id)
             }
         }
+    }
+    
+    func formatDate(_ dateString: String) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        
+        guard let date = formatter.date(from: dateString) else { return dateString }
+        
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) {
+            return "Today"
+        } else if calendar.isDateInYesterday(date) {
+            return "Yesterday"
+        } else {
+            formatter.dateStyle = .medium
+            return formatter.string(from: date)
+        }
+    }
+    
+    func deleteStudySession(at offsets: IndexSet) {
+        let sessionsToDelete = offsets.map { studySessions[$0] }
+        studySessions.remove(atOffsets: offsets)
+        
+        Task {
+            for session in sessionsToDelete {
+                try? await APIClient.shared.deleteStudySession(id: session.id)
+            }
+            await loadStreak()
+        }
+    }
+    
+    func loadStreak() async {
+        do {
+            streakInfo = try await APIClient.shared.getStreak()
+        } catch {
+            print("Failed to load streak: \(error)")
+        }
+    }
+}
+
+struct StreakBadge: View {
+    let icon: String
+    let value: Int
+    let label: String
+    let color: Color
+    
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.title2)
+                .foregroundColor(color)
+            Text("\(value)")
+                .font(.title3)
+                .bold()
+            Text(label)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(color.opacity(0.1))
+        .cornerRadius(8)
     }
 }
