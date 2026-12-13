@@ -16,6 +16,11 @@ struct ContentView: View {
     @State private var streakInfo: StreakInfo?
     @State private var dateIdeas: [DateIdea] = []
     @State private var isGeneratingDates = false
+    @State private var draftedText: String = ""
+    @State private var isDraftingText = false
+    @State private var selectedVibe: String = "Sweet & Thoughtful"
+    
+    let vibes = ["Sweet & Thoughtful", "Funny & Playful", "Looking forward to the weekend", "Cozy Night In"]
     
     var body: some View {
         TabView {
@@ -262,6 +267,69 @@ struct ContentView: View {
                         }
                         .padding(.horizontal, 4)
                     }
+                    
+                    Divider().padding(.vertical, 8)
+                                    
+                                    Text("Draft a Proactive Message")
+                                        .font(.headline)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    
+                                    // Vibe Selector
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 8) {
+                                            ForEach(vibes, id: \.self) { vibe in
+                                                Button(action: { selectedVibe = vibe }) {
+                                                    Text(vibe)
+                                                        .font(.caption)
+                                                        .padding(.horizontal, 12)
+                                                        .padding(.vertical, 6)
+                                                        .background(selectedVibe == vibe ? Color.pink : Color.gray.opacity(0.2))
+                                                        .foregroundColor(selectedVibe == vibe ? .white : .primary)
+                                                        .cornerRadius(20)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    .padding(.bottom, 8)
+                                    
+                                    // Draft Button
+                                    Button(action: generateTextDraft) {
+                                        HStack {
+                                            if isDraftingText {
+                                                ProgressView()
+                                                    .scaleEffect(0.8)
+                                            }
+                                            Text(isDraftingText ? "Drafting..." : "Generate Message")
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding()
+                                        .background(Color.blue)
+                                        .foregroundColor(.white)
+                                        .cornerRadius(8)
+                                    }
+                                    .disabled(isDraftingText)
+                                    
+                                    // Drafted Text Display
+                                    if !draftedText.isEmpty {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(draftedText)
+                                                .font(.body)
+                                                .padding()
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .background(Color.gray.opacity(0.1))
+                                                .cornerRadius(8)
+                                            
+                                            Button(action: copyToClipboard) {
+                                                HStack {
+                                                    Image(systemName: "doc.on.doc")
+                                                    Text("Copy to Clipboard")
+                                                }
+                                                .font(.caption)
+                                                .foregroundColor(.blue)
+                                            }
+                                        }
+                                        .padding(.top, 4)
+                                    }
                 }
                 
                 Spacer()
@@ -376,6 +444,33 @@ struct ContentView: View {
             isGeneratingDates = false
         }
     }
+    
+    func generateTextDraft() {
+            isDraftingText = true
+            draftedText = ""
+            
+            Task {
+                do {
+                    draftedText = try await APIClient.shared.draftText(vibe: selectedVibe)
+                } catch {
+                    print("Failed to draft text: \(error)")
+                    draftedText = "Sorry, couldn't reach the AI. Try again in a moment."
+                }
+                isDraftingText = false
+            }
+        }
+        
+        func copyToClipboard() {
+            #if os(macOS)
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(draftedText, forType: .string)
+            #else
+            UIPasteboard.general.string = draftedText
+            #endif
+            
+            // Optional: You could add a quick "Copied!" toast here, but the native macOS copy sound is usually enough feedback.
+        }
 }
 
 struct StreakBadge: View {

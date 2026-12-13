@@ -50,6 +50,14 @@ struct DateIdeasResponse: Codable {
     let ideas: [DateIdea]
 }
 
+struct TextDraftRequest: Codable {
+    let vibe: String
+}
+
+struct TextDraftResponse: Codable {
+    let drafted_text: String
+}
+
 class APIClient {
     static let shared = APIClient()
     private let baseURL = "http://127.0.0.1:8000"
@@ -144,5 +152,25 @@ class APIClient {
         
         let decoded = try JSONDecoder().decode(DateIdeasResponse.self, from: data)
         return decoded.ideas
+    }
+    
+    func draftText(vibe: String) async throws -> String {
+        let url = URL(string: "\(baseURL)/api/text-draft")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 30.0
+        
+        let body = TextDraftRequest(vibe: vibe)
+        request.httpBody = try JSONEncoder().encode(body)
+        
+        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        let decoded = try JSONDecoder().decode(TextDraftResponse.self, from: data)
+        return decoded.drafted_text
     }
 }
