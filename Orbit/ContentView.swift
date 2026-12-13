@@ -14,6 +14,8 @@ struct ContentView: View {
     @State private var isLoading = false
     @State private var statusMessage = ""
     @State private var streakInfo: StreakInfo?
+    @State private var dateIdeas: [DateIdea] = []
+    @State private var isGeneratingDates = false
     
     var body: some View {
         TabView {
@@ -211,6 +213,63 @@ struct ContentView: View {
             .tabItem {
                 Label("Study", systemImage: "book")
             }
+            
+            // Dates Tab (The Connection Protocol)
+            VStack(spacing: 16) {
+                Text("Weekend Planner")
+                    .font(.title2)
+                    .bold()
+                
+                Text("Generate thoughtful date ideas based on her preferences.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                
+                Button(action: generateDates) {
+                    HStack {
+                        if isGeneratingDates {
+                            ProgressView()
+                                .scaleEffect(0.8)
+                        }
+                        Text(isGeneratingDates ? "Consulting the AI..." : "Generate 3 Date Ideas")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(Color.pink.opacity(0.8))
+                    .foregroundColor(.white)
+                    .cornerRadius(8)
+                }
+                .disabled(isGeneratingDates)
+                
+                if dateIdeas.isEmpty && !isGeneratingDates {
+                    Spacer()
+                    VStack(spacing: 8) {
+                        Image(systemName: "heart.text.square")
+                            .font(.system(size: 30))
+                            .foregroundColor(.pink.opacity(0.6))
+                        Text("Brain dump her preferences first!\n(e.g., 'Wife loves sushi', 'Wife likes cozy nights')")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    Spacer()
+                } else {
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            ForEach(dateIdeas) { idea in
+                                DateIdeaCard(idea: idea)
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                    }
+                }
+                
+                Spacer()
+            }
+            .padding()
+            .tabItem {
+                Label("Dates", systemImage: "heart.fill")
+            }
         }
         .frame(width: 380, height: 500)
         .onAppear {
@@ -302,6 +361,21 @@ struct ContentView: View {
             print("Failed to load streak: \(error)")
         }
     }
+    
+    func generateDates() {
+        isGeneratingDates = true
+        dateIdeas = [] // Clear old ideas
+        
+        Task {
+            do {
+                dateIdeas = try await APIClient.shared.generateDateIdeas()
+            } catch {
+                print("Failed to generate dates: \(error)")
+                // Optional: Show an alert here
+            }
+            isGeneratingDates = false
+        }
+    }
 }
 
 struct StreakBadge: View {
@@ -326,5 +400,34 @@ struct StreakBadge: View {
         .padding(.vertical, 8)
         .background(color.opacity(0.1))
         .cornerRadius(8)
+    }
+}
+
+struct DateIdeaCard: View {
+    let idea: DateIdea
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(idea.title)
+                    .font(.headline)
+                Spacer()
+                Text(idea.vibe)
+                    .font(.caption2)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.pink.opacity(0.15))
+                    .foregroundColor(.pink)
+                    .cornerRadius(6)
+            }
+            
+            Text(idea.description)
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true) // Allows text to wrap
+        }
+        .padding()
+        .background(Color.gray.opacity(0.1))
+        .cornerRadius(10)
     }
 }

@@ -39,6 +39,17 @@ struct StreakInfo: Codable {
     let total_sessions: Int
 }
 
+struct DateIdea: Codable, Identifiable {
+    var id: String { title }
+    let title: String
+    let description: String
+    let vibe: String
+}
+
+struct DateIdeasResponse: Codable {
+    let ideas: [DateIdea]
+}
+
 class APIClient {
     static let shared = APIClient()
     private let baseURL = "http://127.0.0.1:8000"
@@ -116,5 +127,22 @@ class APIClient {
         let url = URL(string: "\(baseURL)/api/study/streak")!
         let (data, _) = try await URLSession.shared.data(from: url)
         return try JSONDecoder().decode(StreakInfo.self, from: data)
+    }
+    
+    func generateDateIdeas() async throws -> [DateIdea] {
+        let url = URL(string: "\(baseURL)/api/date-ideas/generate")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        
+        request.timeoutInterval = 120.0
+        
+        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        let decoded = try JSONDecoder().decode(DateIdeasResponse.self, from: data)
+        return decoded.ideas
     }
 }
