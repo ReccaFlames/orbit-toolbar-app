@@ -72,6 +72,23 @@ struct EnergyLogResponse: Codable, Identifiable {
     let created_at: String
 }
 
+struct HintRequest: Codable {
+    let problem_description: String
+}
+
+struct HintResponse: Codable {
+    let hint: String
+}
+
+struct EnhancedStreakInfo: Codable {
+    let current_streak: Int
+    let longest_streak: Int
+    let total_sessions: Int
+    let studied_today: Bool
+    let daily_goal_minutes: Int
+    let goal_description: String
+}
+
 class APIClient {
     static let shared = APIClient()
     private let baseURL = "http://127.0.0.1:8000"
@@ -256,5 +273,36 @@ class APIClient {
         }
         
         return try JSONDecoder().decode([StudySession].self, from: data)
+    }
+    
+    func getStudyHint(problemDescription: String) async throws -> String {
+        let url = URL(string: "\(baseURL)/api/study/hint")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 30.0
+        
+        let body = HintRequest(problem_description: problemDescription)
+        request.httpBody = try JSONEncoder().encode(body)
+        
+        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        let decoded = try JSONDecoder().decode(HintResponse.self, from: data)
+        return decoded.hint
+    }
+
+    func getEnhancedStreak() async throws -> EnhancedStreakInfo {
+        let url = URL(string: "\(baseURL)/api/study/streak")!
+        let (data, response) = try await URLSession.shared.data(from: url)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        return try JSONDecoder().decode(EnhancedStreakInfo.self, from: data)
     }
 }

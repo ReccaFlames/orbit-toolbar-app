@@ -13,7 +13,7 @@ struct ContentView: View {
     @State private var studySessions: [StudySession] = []
     @State private var isLoading = false
     @State private var statusMessage = ""
-    @State private var streakInfo: StreakInfo?
+    @State private var streakInfo: EnhancedStreakInfo?  // Changed from StreakInfo
     @State private var dateIdeas: [DateIdea] = []
     @State private var isGeneratingDates = false
     @State private var draftedText: String = ""
@@ -22,6 +22,10 @@ struct ContentView: View {
     @State private var todayEnergy: EnergyLogResponse?
     @State private var showEnergyCheckIn = false
     @State private var selectedEnergyLevel = "MEDIUM"
+    @State private var showHintModal = false
+    @State private var problemDescription = ""
+    @State private var generatedHint = ""
+    @State private var isGeneratingHint = false
     
     let vibes = ["Sweet & Thoughtful", "Funny & Playful", "Looking forward to the weekend", "Cozy Night In"]
     
@@ -175,25 +179,64 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     // Streak Display
-                    HStack(spacing: 16) {
-                        StreakBadge(
-                            icon: "flame.fill",
-                            value: streakInfo?.current_streak ?? 0,
-                            label: "Current",
-                            color: .orange
-                        )
-                        StreakBadge(
-                            icon: "trophy.fill",
-                            value: streakInfo?.longest_streak ?? 0,
-                            label: "Best",
-                            color: .yellow
-                        )
-                        StreakBadge(
-                            icon: "calendar",
-                            value: streakInfo?.total_sessions ?? 0,
-                            label: "Total",
-                            color: .blue
-                        )
+                    VStack(spacing: 12) {
+                        // Streak badges
+                        HStack(spacing: 16) {
+                            StreakBadge(
+                                icon: "flame.fill",
+                                value: streakInfo?.current_streak ?? 0,
+                                label: "Current",
+                                color: .orange
+                            )
+                            StreakBadge(
+                                icon: "trophy.fill",
+                                value: streakInfo?.longest_streak ?? 0,
+                                label: "Best",
+                                color: .yellow
+                            )
+                            StreakBadge(
+                                icon: "calendar",
+                                value: streakInfo?.total_sessions ?? 0,
+                                label: "Total",
+                                color: .blue
+                            )
+                        }
+                        
+                        // Daily goal indicator
+                        if let streak = streakInfo {
+                            HStack {
+                                Image(systemName: streak.studied_today ? "checkmark.circle.fill" : "circle")
+                                    .foregroundColor(streak.studied_today ? .green : .secondary)
+                                
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(streak.studied_today ? "Today's goal completed!" : "Today's goal: \(streak.daily_goal_minutes) min")
+                                        .font(.caption)
+                                        .fontWeight(streak.studied_today ? .semibold : .regular)
+                                    Text(streak.goal_description)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                                
+                                Spacer()
+                            }
+                            .padding(12)
+                            .background(streak.studied_today ? Color.green.opacity(0.1) : Color.gray.opacity(0.05))
+                            .cornerRadius(8)
+                        }
+                        
+                        // "I'm Stuck" button
+                        Button(action: { showHintModal = true }) {
+                            HStack {
+                                Image(systemName: "lightbulb.fill")
+                                Text("I'm Stuck - Give Me a Hint")
+                            }
+                            .font(.caption)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Color.orange)
+                            .foregroundColor(.white)
+                            .cornerRadius(8)
+                        }
                     }
                     .padding(.bottom, 12)
                     
@@ -234,6 +277,64 @@ struct ContentView: View {
                 }
             }
             .padding()
+            .sheet(isPresented: $showHintModal) {
+                VStack(spacing: 16) {
+                    Text("Stuck on a Problem?")
+                        .font(.title2)
+                        .bold()
+                    
+                    Text("Paste the problem description and get a Socratic hint (not the solution!).")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                    
+                    TextEditor(text: $problemDescription)
+                        .frame(height: 150)
+                        .border(Color.gray.opacity(0.3), width: 1)
+                        .cornerRadius(8)
+                    
+                    Button(action: generateHint) {
+                        HStack {
+                            if isGeneratingHint {
+                                ProgressView()
+                                    .scaleEffect(0.8)
+                            }
+                            Text(isGeneratingHint ? "Thinking..." : "Get Hint")
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.orange)
+                        .foregroundColor(.white)
+                        .cornerRadius(8)
+                    }
+                    .disabled(problemDescription.isEmpty || isGeneratingHint)
+                    
+                    if !generatedHint.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("💡 Your Hint:")
+                                .font(.headline)
+                            
+                            Text(generatedHint)
+                                .font(.body)
+                                .padding()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.orange.opacity(0.1))
+                                .cornerRadius(8)
+                        }
+                    }
+                    
+                    Spacer()
+                    
+                    Button("Close") {
+                        showHintModal = false
+                        problemDescription = ""
+                        generatedHint = ""
+                    }
+                    .foregroundColor(.secondary)
+                }
+                .padding()
+                .frame(width: 400, height: 500)
+            }
             .tabItem {
                 Label("Study", systemImage: "book")
             }
@@ -444,14 +545,6 @@ struct ContentView: View {
         }
     }
     
-    func loadStreak() async {
-        do {
-            streakInfo = try await APIClient.shared.getStreak()
-        } catch {
-            print("Failed to load streak: \(error)")
-        }
-    }
-    
     func generateDates() {
         isGeneratingDates = true
         dateIdeas = [] // Clear old ideas
@@ -500,6 +593,29 @@ struct ContentView: View {
             showEnergyCheckIn = false
         } else {
             showEnergyCheckIn = true
+        }
+    }
+    
+    func generateHint() {
+        isGeneratingHint = true
+        generatedHint = ""
+        
+        Task {
+            do {
+                generatedHint = try await APIClient.shared.getStudyHint(problemDescription: problemDescription)
+            } catch {
+                print("Failed to generate hint: \(error)")
+                generatedHint = "Sorry, couldn't reach the AI. Try again in a moment."
+            }
+            isGeneratingHint = false
+        }
+    }
+    
+    func loadStreak() async {
+        do {
+            streakInfo = try await APIClient.shared.getEnhancedStreak()
+        } catch {
+            print("Failed to load streak: \(error)")
         }
     }
 }
