@@ -19,11 +19,30 @@ struct ContentView: View {
     @State private var draftedText: String = ""
     @State private var isDraftingText = false
     @State private var selectedVibe: String = "Sweet & Thoughtful"
+    @State private var todayEnergy: EnergyLogResponse?
+    @State private var showEnergyCheckIn = false
+    @State private var selectedEnergyLevel = "MEDIUM"
     
     let vibes = ["Sweet & Thoughtful", "Funny & Playful", "Looking forward to the weekend", "Cozy Night In"]
     
     var body: some View {
         TabView {
+            if showEnergyCheckIn && todayEnergy == nil {
+                EnergyCheckInView(
+                    selectedLevel: $selectedEnergyLevel,
+                    onSubmit: {
+                        Task {
+                            try? await APIClient.shared.logEnergy(level: selectedEnergyLevel)
+                            todayEnergy = try? await APIClient.shared.getTodayEnergy()
+                            showEnergyCheckIn = false
+                            await loadData()
+                        }
+                    }
+                )
+                .tabItem {
+                    Label("Check-In", systemImage: "bolt.fill")
+                }
+            }
             // Brain Dump Tab
             VStack(spacing: 16) {
                 Text("Quick Capture")
@@ -341,7 +360,8 @@ struct ContentView: View {
         }
         .frame(width: 380, height: 500)
         .onAppear {
-            Task { // Now this correctly refers to Swift concurrency Task
+            Task {
+                await checkEnergyStatus()
                 await loadData()
             }
         }
@@ -370,8 +390,10 @@ struct ContentView: View {
     
     func loadData() async {
         do {
-            tasks = try await APIClient.shared.getTasks()
-            studySessions = try await APIClient.shared.getStudySessions()
+            // Pass energy level to filter tasks
+            let energyLevel = todayEnergy?.level
+            tasks = try await APIClient.shared.getTasks(energyLevel: energyLevel)
+            studySessions = try await APIClient.shared.getStudySessions(energyLevel: energyLevel)
             await loadStreak()
         } catch {
             print("Failed to load data: \(error)")
@@ -460,17 +482,26 @@ struct ContentView: View {
             }
         }
         
-        func copyToClipboard() {
-            #if os(macOS)
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setString(draftedText, forType: .string)
-            #else
-            UIPasteboard.general.string = draftedText
-            #endif
-            
-            // Optional: You could add a quick "Copied!" toast here, but the native macOS copy sound is usually enough feedback.
+    func copyToClipboard() {
+        #if os(macOS)
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(draftedText, forType: .string)
+        #else
+        UIPasteboard.general.string = draftedText
+        #endif
+        
+        // Optional: You could add a quick "Copied!" toast here, but the native macOS copy sound is usually enough feedback.
+    }
+    
+    func checkEnergyStatus() async {
+        if let energy = try? await APIClient.shared.getTodayEnergy() {
+            todayEnergy = energy
+            showEnergyCheckIn = false
+        } else {
+            showEnergyCheckIn = true
         }
+    }
 }
 
 struct StreakBadge: View {
@@ -524,5 +555,75 @@ struct DateIdeaCard: View {
         .padding()
         .background(Color.gray.opacity(0.1))
         .cornerRadius(10)
+    }
+}
+
+struct EnergyCheckInView: View {
+    @Binding var selectedLevel: String
+    let onSubmit: () -> Void
+    
+    let energyLevels = [
+        ("HIGH", "🔥", "High Energy", "Ready to tackle challenges"),
+        ("MEDIUM", "😐", "Medium Energy", "Steady and focused"),
+        ("LOW", "🔋", "Low Energy", "Need to take it easy")
+    ]
+    
+    var body: some View {
+        VStack(spacing: 24) {
+            Text("How's your energy today?")
+                .font(.title2)
+                .bold()
+                .padding(.top, 20)
+            
+            Text("Orbit will adjust your tasks based on how you're feeling.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            
+            VStack(spacing: 12) {
+                ForEach(energyLevels, id: \.0) { level, emoji, title, subtitle in
+                    Button(action: { selectedLevel = level }) {
+                        HStack {
+                            Text(emoji)
+                                .font(.system(size: 32))
+                            
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(title)
+                                    .font(.headline)
+                                Text(subtitle)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            
+                            Spacer()
+                            
+                            if selectedLevel == level {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(.blue)
+                                    .font(.title2)
+                            }
+                        }
+                        .padding()
+                        .background(selectedLevel == level ? Color.blue.opacity(0.1) : Color.gray.opacity(0.05))
+                        .cornerRadius(12)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            
+            Button(action: onSubmit) {
+                Text("Start My Day")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(Color.blue)
+                    .foregroundColor(.white)
+                    .cornerRadius(8)
+            }
+            .padding(.top, 8)
+            
+            Spacer()
+        }
+        .padding()
     }
 }

@@ -58,6 +58,20 @@ struct TextDraftResponse: Codable {
     let drafted_text: String
 }
 
+struct EnergyLogRequest: Codable {
+    let level: String
+    let date: String?
+    let notes: String?
+}
+
+struct EnergyLogResponse: Codable, Identifiable {
+    let id: Int
+    let date: String
+    let level: String
+    let notes: String?
+    let created_at: String
+}
+
 class APIClient {
     static let shared = APIClient()
     private let baseURL = "http://127.0.0.1:8000"
@@ -172,5 +186,75 @@ class APIClient {
         
         let decoded = try JSONDecoder().decode(TextDraftResponse.self, from: data)
         return decoded.drafted_text
+    }
+    
+    func logEnergy(level: String, notes: String? = nil) async throws -> EnergyLogResponse {
+        let url = URL(string: "\(baseURL)/api/energy")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        
+        let body = EnergyLogRequest(level: level, date: nil, notes: notes)
+        request.httpBody = try JSONEncoder().encode(body)
+        
+        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 201 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        return try JSONDecoder().decode(EnergyLogResponse.self, from: data)
+    }
+    
+    func getTodayEnergy() async throws -> EnergyLogResponse? {
+        let url = URL(string: "\(baseURL)/api/energy/today")!
+        let (data, response) = try await URLSession.shared.data(from: url)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+        
+        // 204 No Content means no energy logged yet today
+        if httpResponse.statusCode == 204 || data.isEmpty {
+            return nil
+        }
+        
+        guard httpResponse.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        return try JSONDecoder().decode(EnergyLogResponse.self, from: data)
+    }
+    
+    func getTasks(energyLevel: String? = nil) async throws -> [UserTask] {
+        var urlString = "\(baseURL)/api/tasks"
+        if let level = energyLevel {
+            urlString += "?energy_level=\(level)"
+        }
+        
+        let url = URL(string: urlString)!
+        let (data, response) = try await URLSession.shared.data(from: url)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        return try JSONDecoder().decode([UserTask].self, from: data)
+    }
+    
+    func getStudySessions(energyLevel: String? = nil) async throws -> [StudySession] {
+        var urlString = "\(baseURL)/api/study"
+        if let level = energyLevel {
+            urlString += "?energy_level=\(level)"
+        }
+        
+        let url = URL(string: urlString)!
+        let (data, response) = try await URLSession.shared.data(from: url)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        
+        return try JSONDecoder().decode([StudySession].self, from: data)
     }
 }
