@@ -26,6 +26,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var popover: NSPopover?
     var hotKeyRef: EventHotKeyRef?
     var notificationTimer: Timer?
+    var healthCheckTimer: Timer?
+    var isBackendHealthy = false
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Request notification permissions
@@ -51,6 +53,50 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Schedule daily 5:30 PM notification
         scheduleLifeOpsNotification()
+        
+        // Start health check timer
+        startHealthCheck()
+    }
+    
+    func startHealthCheck() {
+        // Check immediately
+        checkBackendHealth()
+        
+        // Then check every 30 seconds
+        healthCheckTimer = Timer.scheduledTimer(withTimeInterval: 30.0, repeats: true) { [weak self] _ in
+            self?.checkBackendHealth()
+        }
+    }
+    
+    func checkBackendHealth() {
+        guard let url = URL(string: "http://127.0.0.1:8000/health") else { return }
+        
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 3.0  // Quick timeout
+        
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            DispatchQueue.main.async {
+                if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
+                    self?.isBackendHealthy = true
+                    self?.updateStatusIcon(healthy: true)
+                } else {
+                    self?.isBackendHealthy = false
+                    self?.updateStatusIcon(healthy: false)
+                }
+            }
+        }.resume()
+    }
+    
+    func updateStatusIcon(healthy: Bool) {
+        guard let button = statusItem?.button else { return }
+        
+        if healthy {
+            button.image = NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: "Orbit - Connected")
+            button.contentTintColor = .systemGreen
+        } else {
+            button.image = NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: "Orbit - Disconnected")
+            button.contentTintColor = .systemRed
+        }
     }
 
     func requestNotificationPermission() {
@@ -94,38 +140,39 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func registerGlobalHotkey() {
-            var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-            
-            InstallEventHandler(
-                GetApplicationEventTarget(),
-                { (_, event, _) -> OSStatus in
-                    if let appDelegate = NSApp.delegate as? AppDelegate {
-                        appDelegate.togglePopover()
-                    }
-                    return noErr
-                },
-                1,
-                &eventType,
-                nil,
-                nil
-            )
-            
-            var hotKeyID = EventHotKeyID(signature: 0x4F524254, id: 1) // "ORBT"
-            RegisterEventHotKey(
-                UInt32(kVK_ANSI_O),
-                UInt32(cmdKey | shiftKey),
-                hotKeyID,
-                GetApplicationEventTarget(),
-                0,
-                &hotKeyRef
-            )
-        }
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         
-        deinit {
-            if let hotKey = hotKeyRef {
-                UnregisterEventHotKey(hotKey)
-            }
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            { (_, event, _) -> OSStatus in
+                if let appDelegate = NSApp.delegate as? AppDelegate {
+                    appDelegate.togglePopover()
+                }
+                return noErr
+            },
+            1,
+            &eventType,
+            nil,
+            nil
+        )
+        
+        var hotKeyID = EventHotKeyID(signature: 0x4F524254, id: 1) // "ORBT"
+        RegisterEventHotKey(
+            UInt32(kVK_ANSI_O),
+            UInt32(cmdKey | shiftKey),
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+    }
+        
+    deinit {
+        healthCheckTimer?.invalidate()
+        if let hotKey = hotKeyRef {
+            UnregisterEventHotKey(hotKey)
         }
+    }
     
     @objc func togglePopover() {
         guard let button = statusItem?.button else { return }
