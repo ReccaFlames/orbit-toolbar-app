@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Carbon.HIToolbox
+import UserNotifications
 
 @main
 struct OrbitApp: App {
@@ -24,8 +25,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var popover: NSPopover?
     var hotKeyRef: EventHotKeyRef?
+    var notificationTimer: Timer?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Request notification permissions
+        requestNotificationPermission()
+        
         // Create the menu bar icon
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         
@@ -40,7 +45,52 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         popover?.contentSize = NSSize(width: 380, height: 500)
         popover?.behavior = .transient
         popover?.contentViewController = NSHostingController(rootView: ContentView())
+        
+        // Register global hotkey (Cmd+Shift+O)
         registerGlobalHotkey()
+        
+        // Schedule daily 5:30 PM notification
+        scheduleLifeOpsNotification()
+    }
+
+    func requestNotificationPermission() {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+            if granted {
+                print("Notification permission granted")
+            } else {
+                print("Notification permission denied: \(error?.localizedDescription ?? "unknown")")
+            }
+        }
+    }
+    
+    func scheduleLifeOpsNotification() {
+        let center = UNUserNotificationCenter.current()
+        
+        // Remove any existing notifications first
+        center.removeAllPendingNotificationRequests()
+        
+        // Create notification content
+        let content = UNMutableNotificationContent()
+        content.title = "⏰ Time for Life Ops!"
+        content.body = "Want to draft a proactive text to your wife or plan the weekend? Open Orbit."
+        content.sound = .default
+        
+        // Schedule for 5:30 PM daily
+        var dateComponents = DateComponents()
+        dateComponents.hour = 17
+        dateComponents.minute = 30
+        
+        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
+        let request = UNNotificationRequest(identifier: "lifeOpsReminder", content: content, trigger: trigger)
+        
+        center.add(request) { error in
+            if let error = error {
+                print("Failed to schedule notification: \(error)")
+            } else {
+                print("Scheduled daily 5:30 PM Life Ops notification")
+            }
+        }
     }
     
     func registerGlobalHotkey() {
