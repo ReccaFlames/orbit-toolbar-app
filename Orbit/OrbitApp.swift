@@ -8,6 +8,7 @@
 import SwiftUI
 import Carbon.HIToolbox
 import UserNotifications
+import ServiceManagement
 
 @main
 struct OrbitApp: App {
@@ -56,6 +57,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Start health check timer
         startHealthCheck()
+        
+        // Enable launch at login
+        setupLaunchAtLogin()
+    }
+    
+    func setupLaunchAtLogin() {
+        // Enable launch at login (macOS 13+)
+        if #available(macOS 13.0, *) {
+            do {
+                try SMAppService.mainApp.register()
+                print("Launch at login enabled")
+            } catch {
+                print("Failed to enable launch at login: \(error)")
+            }
+        }
     }
     
     func startHealthCheck() {
