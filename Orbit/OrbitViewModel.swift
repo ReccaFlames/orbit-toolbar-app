@@ -116,8 +116,8 @@ final class OrbitViewModel: ObservableObject {
         }
     }
 
-    func openCapture() {
-        captureReturnDestination = hasActiveFocus || focusCompleted ? .focus : .today
+    func openCapture(returnTo returnDestination: OrbitDestination? = nil) {
+        captureReturnDestination = returnDestination ?? (hasActiveFocus || focusCompleted ? .focus : .today)
         destination = .capture
     }
 

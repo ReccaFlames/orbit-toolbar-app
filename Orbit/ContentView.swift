@@ -153,6 +153,10 @@ struct ContentView: View {
             StudyView(
                 sessions: viewModel.studySessions,
                 streakInfo: viewModel.streakInfo,
+                energyLevel: energyLevel,
+                hasActiveFocus: viewModel.hasActiveFocus,
+                focusTitle: viewModel.currentFocusTitle,
+                focusRemainingSeconds: viewModel.focusRemainingSeconds,
                 onDelete: viewModel.deleteStudySessions(at:),
                 onFocus: { session in
                     if viewModel.hasActiveFocus || viewModel.focusCompleted {
@@ -161,11 +165,15 @@ struct ContentView: View {
                         viewModel.selectFocus(title: session.topic ?? "Study session", category: "Study")
                         viewModel.startFocus()
                     }
-                }
+                },
+                onOpenFocus: { viewModel.navigate(to: .focus) }
             )
 
         case .dates:
-            DatesView()
+            DatesView(
+                energyLevel: energyLevel,
+                onEditPreferences: { viewModel.openCapture(returnTo: .dates) }
+            )
 
         case .energy:
             EnergyCheckInView(

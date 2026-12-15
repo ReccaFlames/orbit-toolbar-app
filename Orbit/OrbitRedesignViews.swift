@@ -16,6 +16,8 @@ struct OrbitTabBar: View {
     let selected: OrbitDestination
     let onSelect: (OrbitDestination) -> Void
 
+    @State private var hoveredTab: OrbitDestination?
+
     var body: some View {
         HStack(spacing: 2) {
             tab(.today, icon: "calendar", title: "Today")
@@ -36,6 +38,7 @@ struct OrbitTabBar: View {
 
     private func tab(_ destination: OrbitDestination, icon: String, title: String) -> some View {
         let isSelected = selected == destination
+        let isHovered = hoveredTab == destination
         return Button {
             onSelect(destination)
         } label: {
@@ -45,17 +48,27 @@ struct OrbitTabBar: View {
                 Text(title)
                     .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
             }
-            .foregroundStyle(isSelected ? OrbitPalette.forest : OrbitPalette.muted)
+            .foregroundStyle(isSelected || isHovered ? OrbitPalette.forest : OrbitPalette.muted)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? OrbitPalette.forestLight : .clear)
+                    .fill(isSelected ? OrbitPalette.forestLight : (isHovered ? OrbitPalette.forestLight.opacity(0.6) : .clear))
                     .padding(.horizontal, 2)
                     .padding(.vertical, 4)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { isHovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                if isHovering {
+                    hoveredTab = destination
+                } else if hoveredTab == destination {
+                    hoveredTab = nil
+                }
+            }
+        }
+        .orbitPointerCursor()
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
