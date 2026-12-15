@@ -39,7 +39,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         
         if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: "Orbit")
+            button.image = NSImage(named: NSImage.Name("OrbitMenuBar"))
+                ?? NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: "Orbit")
+            button.image?.isTemplate = true
+            button.setAccessibilityLabel("Orbit")
             button.action = #selector(togglePopover)
             button.target = self
         }
@@ -107,13 +110,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func updateStatusIcon(healthy: Bool) {
         guard let button = statusItem?.button else { return }
         
-        if healthy {
-            button.image = NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: "Orbit - Connected")
-            button.contentTintColor = .systemGreen
-        } else {
-            button.image = NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: "Orbit - Disconnected")
-            button.contentTintColor = .systemRed
-        }
+        button.contentTintColor = healthy ? .systemGreen : .systemRed
+        button.setAccessibilityLabel(healthy ? "Orbit - Connected" : "Orbit - Disconnected")
 
         button.title = focusTimerDisplay.map { " \($0)" } ?? ""
         button.imagePosition = .imageLeading
