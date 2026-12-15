@@ -29,6 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var notificationTimer: Timer?
     var healthCheckTimer: Timer?
     var isBackendHealthy = false
+    private var focusTimerDisplay: String?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Request notification permissions
@@ -45,7 +46,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Create the popover content
         popover = NSPopover()
-        popover?.contentSize = NSSize(width: 400, height: 500)
+        popover?.contentSize = NSSize(width: 380, height: 500)
         popover?.behavior = .transient
         popover?.contentViewController = NSHostingController(rootView: ContentView())
         
@@ -113,6 +114,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             button.image = NSImage(systemSymbolName: "circle.dashed", accessibilityDescription: "Orbit - Disconnected")
             button.contentTintColor = .systemRed
         }
+
+        button.title = focusTimerDisplay.map { " \($0)" } ?? ""
+        button.imagePosition = .imageLeading
+    }
+
+    func updateFocusTimerDisplay(_ title: String?) {
+        focusTimerDisplay = title
+        updateStatusIcon(healthy: isBackendHealthy)
     }
 
     func requestNotificationPermission() {
@@ -161,8 +170,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         InstallEventHandler(
             GetApplicationEventTarget(),
             { (_, event, _) -> OSStatus in
-                if let appDelegate = NSApp.delegate as? AppDelegate {
-                    appDelegate.togglePopover()
+                DispatchQueue.main.async {
+                    (NSApp.delegate as? AppDelegate)?.openQuickCapture()
                 }
                 return noErr
             },
@@ -200,6 +209,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
                 popover.contentViewController?.view.window?.makeKey()
             }
+        }
+    }
+
+    @objc func openQuickCapture() {
+        guard let button = statusItem?.button, let popover else { return }
+
+        if !popover.isShown {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+        }
+
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .orbitQuickCapture, object: nil)
         }
     }
 }

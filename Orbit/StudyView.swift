@@ -9,6 +9,7 @@ struct StudyView: View {
     let sessions: [StudySession]
     let streakInfo: EnhancedStreakInfo?
     let onDelete: (IndexSet) -> Void
+    let onFocus: (StudySession) -> Void
 
     @State private var showHintModal = false
     @State private var problemDescription = ""
@@ -41,7 +42,7 @@ struct StudyView: View {
 
                 List {
                     ForEach(sessions) { session in
-                        StudySessionRow(session: session)
+                        StudySessionRow(session: session, onFocus: { onFocus(session) })
                     }
                     .onDelete(perform: onDelete)
                 }
@@ -185,6 +186,7 @@ struct StudyView: View {
 
 private struct StudySessionRow: View {
     let session: StudySession
+    let onFocus: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -194,6 +196,15 @@ private struct StudySessionRow: View {
                 Text(session.topic ?? "Study Session")
                     .font(.headline)
                 Spacer()
+                Button(action: onFocus) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(OrbitPalette.forest)
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Focus on \(session.topic ?? "Study session")")
             }
 
             Text(formatDate(session.date))

@@ -16,6 +16,7 @@ struct DatesView: View {
     @State private var draftedText = ""
     @State private var isDraftingText = false
     @State private var selectedVibe = "Sweet & Thoughtful"
+    @State private var selectedMode = 0
 
     private let vibes = [
         "Sweet & Thoughtful",
@@ -31,53 +32,83 @@ struct DatesView: View {
                     .font(.title2)
                     .bold()
 
-                Text("Generate thoughtful date ideas based on her preferences.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-
-                Button(action: generateDates) {
-                    HStack {
-                        if isGeneratingDates {
-                            ProgressView()
-                                .scaleEffect(0.8)
-                        }
-                        Text(isGeneratingDates ? "Consulting the AI..." : "Generate 3 Date Ideas")
-                            .frame(maxWidth: .infinity)
-                    }
+                HStack(spacing: 3) {
+                    modeButton("Date ideas", index: 0)
+                    modeButton("Message", index: 1)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.pink)
-                .controlSize(.large)
-                .disabled(isGeneratingDates)
+                .padding(3)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
 
-                if dateIdeas.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "heart.text.square")
-                            .font(.system(size: 30))
-                            .foregroundStyle(.pink.opacity(0.75))
-                        Text("Brain dump her preferences first!\n(e.g., 'Wife loves sushi', 'Wife likes cozy nights')")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                if selectedMode == 0 {
+                    dateIdeasSection
                 } else {
-                    LazyVStack(spacing: 12) {
-                        ForEach(dateIdeas) { idea in
-                            DateIdeaCard(idea: idea)
-                        }
-                    }
+                    draftMessageSection
                 }
-
-                Divider()
-                    .padding(.vertical, 8)
-
-                draftMessageSection
             }
             .padding()
         }
+    }
+
+    private var dateIdeasSection: some View {
+        VStack(spacing: 16) {
+            Text("Generate thoughtful date ideas based on her preferences.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+
+            Button(action: generateDates) {
+                HStack {
+                    if isGeneratingDates {
+                        ProgressView()
+                            .scaleEffect(0.8)
+                    }
+                    Text(isGeneratingDates ? "Consulting the AI..." : "Generate 3 Date Ideas")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.pink)
+            .controlSize(.large)
+            .disabled(isGeneratingDates)
+
+            if dateIdeas.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "heart.text.square")
+                        .font(.system(size: 30))
+                        .foregroundStyle(.pink.opacity(0.75))
+                    Text("Add a preference in Capture first\n(e.g., 'Loves sushi' or 'Cozy nights in')")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+            } else {
+                LazyVStack(spacing: 12) {
+                    ForEach(dateIdeas) { idea in
+                        DateIdeaCard(idea: idea)
+                    }
+                }
+            }
+        }
+    }
+
+    private func modeButton(_ title: String, index: Int) -> some View {
+        let isSelected = selectedMode == index
+        return Button {
+            selectedMode = index
+        } label: {
+            Text(title)
+                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .background(
+                    isSelected ? Color.white : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var draftMessageSection: some View {
