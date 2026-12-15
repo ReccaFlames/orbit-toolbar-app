@@ -25,52 +25,50 @@ struct DatesView: View {
     ]
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Weekend Planner")
-                .font(.title2)
-                .bold()
+        ScrollView {
+            VStack(spacing: 16) {
+                Text("Weekend Planner")
+                    .font(.title2)
+                    .bold()
 
-            Text("Generate thoughtful date ideas based on her preferences.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
+                Text("Generate thoughtful date ideas based on her preferences.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
 
-            Button(action: generateDates) {
-                HStack {
-                    if isGeneratingDates {
-                        ProgressView()
-                            .scaleEffect(0.8)
+                Button(action: generateDates) {
+                    HStack {
+                        if isGeneratingDates {
+                            ProgressView()
+                                .scaleEffect(0.8)
+                        }
+                        Text(isGeneratingDates ? "Consulting the AI..." : "Generate 3 Date Ideas")
+                            .frame(maxWidth: .infinity)
                     }
-                    Text(isGeneratingDates ? "Consulting the AI..." : "Generate 3 Date Ideas")
                 }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.pink.opacity(0.8))
-                .foregroundColor(.white)
-                .cornerRadius(8)
-            }
-            .disabled(isGeneratingDates)
+                .buttonStyle(.borderedProminent)
+                .tint(.pink)
+                .controlSize(.large)
+                .disabled(isGeneratingDates)
 
-            if dateIdeas.isEmpty && !isGeneratingDates {
-                Spacer()
-                VStack(spacing: 8) {
-                    Image(systemName: "heart.text.square")
-                        .font(.system(size: 30))
-                        .foregroundColor(.pink.opacity(0.6))
-                    Text("Brain dump her preferences first!\n(e.g., 'Wife loves sushi', 'Wife likes cozy nights')")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                Spacer()
-            } else {
-                ScrollView {
-                    VStack(spacing: 12) {
+                if dateIdeas.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "heart.text.square")
+                            .font(.system(size: 30))
+                            .foregroundStyle(.pink.opacity(0.75))
+                        Text("Brain dump her preferences first!\n(e.g., 'Wife loves sushi', 'Wife likes cozy nights')")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                } else {
+                    LazyVStack(spacing: 12) {
                         ForEach(dateIdeas) { idea in
                             DateIdeaCard(idea: idea)
                         }
                     }
-                    .padding(.horizontal, 4)
                 }
 
                 Divider()
@@ -78,10 +76,8 @@ struct DatesView: View {
 
                 draftMessageSection
             }
-
-            Spacer()
+            .padding()
         }
-        .padding()
     }
 
     private var draftMessageSection: some View {
@@ -100,9 +96,19 @@ struct DatesView: View {
                                 .font(.caption)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(selectedVibe == vibe ? Color.pink : Color.gray.opacity(0.2))
-                                .foregroundColor(selectedVibe == vibe ? .white : .primary)
-                                .cornerRadius(20)
+                                .foregroundStyle(selectedVibe == vibe ? Color.pink : Color.primary)
+                                .background(
+                                    selectedVibe == vibe ? Color.pink.opacity(0.12) : Color.primary.opacity(0.04),
+                                    in: Capsule()
+                                )
+                                .overlay {
+                                    Capsule()
+                                        .strokeBorder(
+                                            selectedVibe == vibe ? Color.pink.opacity(0.6) : Color.clear,
+                                            lineWidth: 1
+                                        )
+                                }
+                                .contentShape(Capsule())
                         }
                     }
                 }
@@ -116,13 +122,11 @@ struct DatesView: View {
                             .scaleEffect(0.8)
                     }
                     Text(isDraftingText ? "Drafting..." : "Generate Message")
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.blue)
-                .foregroundColor(.white)
-                .cornerRadius(8)
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(isDraftingText)
 
             if !draftedText.isEmpty {
@@ -131,8 +135,10 @@ struct DatesView: View {
                         .font(.body)
                         .padding()
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.gray.opacity(0.1))
-                        .cornerRadius(8)
+                        .background(
+                            Color.primary.opacity(0.05),
+                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        )
 
                     Button(action: copyToClipboard) {
                         HStack {
@@ -140,8 +146,9 @@ struct DatesView: View {
                             Text("Copy to Clipboard")
                         }
                         .font(.caption)
-                        .foregroundColor(.blue)
                     }
+                    .buttonStyle(.bordered)
+                    .tint(.blue)
                 }
                 .padding(.top, 4)
             }
@@ -201,9 +208,8 @@ private struct DateIdeaCard: View {
                     .font(.caption2)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.pink.opacity(0.15))
-                    .foregroundColor(.pink)
-                    .cornerRadius(6)
+                    .foregroundStyle(.pink)
+                    .background(Color.pink.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
             }
 
             Text(idea.description)
@@ -212,7 +218,9 @@ private struct DateIdeaCard: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding()
-        .background(Color.gray.opacity(0.1))
-        .cornerRadius(10)
+        .background(
+            Color.primary.opacity(0.05),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
     }
 }

@@ -10,69 +10,89 @@ struct EnergyCheckInView: View {
     let onSubmit: () -> Void
 
     private let energyLevels = [
-        ("HIGH", "🔥", "High Energy", "Ready to tackle challenges"),
-        ("MEDIUM", "😐", "Medium Energy", "Steady and focused"),
-        ("LOW", "🔋", "Low Energy", "Need to take it easy")
+        EnergyLevel(id: "HIGH", symbol: "flame.fill", title: "High Energy", subtitle: "Ready to tackle challenges", color: .orange),
+        EnergyLevel(id: "MEDIUM", symbol: "sun.max.fill", title: "Medium Energy", subtitle: "Steady and focused", color: .blue),
+        EnergyLevel(id: "LOW", symbol: "battery.25percent", title: "Low Energy", subtitle: "Need to take it easy", color: .purple)
     ]
 
     var body: some View {
-        VStack(spacing: 24) {
-            Text("How's your energy today?")
-                .font(.title2)
-                .bold()
-                .padding(.top, 20)
+        ScrollView {
+            VStack(spacing: 20) {
+                Text("How's your energy today?")
+                    .font(.title2)
+                    .bold()
+                    .padding(.top, 8)
 
-            Text("Orbit will adjust your tasks based on how you're feeling.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
+                Text("Orbit will adjust your tasks based on how you're feeling.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
 
-            VStack(spacing: 12) {
-                ForEach(energyLevels, id: \.0) { level, emoji, title, subtitle in
-                    Button {
-                        selectedLevel = level
-                    } label: {
-                        HStack {
-                            Text(emoji)
-                                .font(.system(size: 32))
+                VStack(spacing: 12) {
+                    ForEach(energyLevels) { level in
+                        let isSelected = selectedLevel == level.id
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(title)
-                                    .font(.headline)
-                                Text(subtitle)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                        Button {
+                            selectedLevel = level.id
+                        } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: level.symbol)
+                                    .font(.system(size: 24, weight: .semibold))
+                                    .foregroundStyle(level.color)
+                                    .frame(width: 32)
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(level.title)
+                                        .font(.headline)
+                                        .foregroundStyle(.primary)
+                                    Text(level.subtitle)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer(minLength: 8)
+
+                                if isSelected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.blue)
+                                        .font(.title3)
+                                }
                             }
-
-                            Spacer()
-
-                            if selectedLevel == level {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.blue)
-                                    .font(.title2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(
+                                isSelected ? Color.blue.opacity(0.1) : Color.primary.opacity(0.04),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? Color.blue.opacity(0.55) : Color.primary.opacity(0.08),
+                                        lineWidth: 1
+                                    )
                             }
                         }
-                        .padding()
-                        .background(selectedLevel == level ? Color.blue.opacity(0.1) : Color.gray.opacity(0.05))
-                        .cornerRadius(12)
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
-            }
 
-            Button(action: onSubmit) {
-                Text("Start My Day")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(Color.blue)
-                    .foregroundColor(.white)
-                    .cornerRadius(8)
+                Button(action: onSubmit) {
+                    Text("Start My Day")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding(.top, 4)
             }
-            .padding(.top, 8)
-
-            Spacer()
+            .padding()
         }
-        .padding()
     }
+}
+
+private struct EnergyLevel: Identifiable {
+    let id: String
+    let symbol: String
+    let title: String
+    let subtitle: String
+    let color: Color
 }

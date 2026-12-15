@@ -67,7 +67,7 @@ struct StudyView: View {
                     icon: "trophy.fill",
                     value: streakInfo?.longest_streak ?? 0,
                     label: "Best",
-                    color: .yellow
+                    color: .indigo
                 )
                 StreakBadge(
                     icon: "calendar",
@@ -101,78 +101,70 @@ struct StudyView: View {
             Button {
                 showHintModal = true
             } label: {
-                HStack {
-                    Image(systemName: "lightbulb.fill")
-                    Text("I'm Stuck - Give Me a Hint")
-                }
-                .font(.caption)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.orange)
-                .foregroundColor(.white)
-                .cornerRadius(8)
+                Label("I'm Stuck - Give Me a Hint", systemImage: "lightbulb")
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.regular)
         }
         .padding(.bottom, 12)
     }
 
     private var hintSheet: some View {
-        VStack(spacing: 16) {
-            Text("Stuck on a Problem?")
-                .font(.title2)
-                .bold()
+        ScrollView {
+            VStack(spacing: 16) {
+                Text("Stuck on a Problem?")
+                    .font(.title2)
+                    .bold()
 
-            Text("Paste the problem description and get a Socratic hint (not the solution!).")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
+                Text("Paste the problem description and get a Socratic hint (not the solution!).")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
 
-            TextEditor(text: $problemDescription)
-                .frame(height: 150)
-                .border(Color.gray.opacity(0.3), width: 1)
-                .cornerRadius(8)
+                TextEditor(text: $problemDescription)
+                    .frame(height: 150)
+                    .border(Color.gray.opacity(0.3), width: 1)
+                    .cornerRadius(8)
 
-            Button(action: generateHint) {
-                HStack {
-                    if isGeneratingHint {
-                        ProgressView()
-                            .scaleEffect(0.8)
+                Button(action: generateHint) {
+                    HStack {
+                        if isGeneratingHint {
+                            ProgressView()
+                                .scaleEffect(0.8)
+                        }
+                        Text(isGeneratingHint ? "Thinking..." : "Get Hint")
+                            .frame(maxWidth: .infinity)
                     }
-                    Text(isGeneratingHint ? "Thinking..." : "Get Hint")
                 }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.orange)
-                .foregroundColor(.white)
-                .cornerRadius(8)
-            }
-            .disabled(problemDescription.isEmpty || isGeneratingHint)
+                .buttonStyle(.borderedProminent)
+                .disabled(problemDescription.isEmpty || isGeneratingHint)
 
-            if !generatedHint.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("💡 Your Hint:")
-                        .font(.headline)
+                if !generatedHint.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Your Hint")
+                            .font(.headline)
 
-                    Text(generatedHint)
-                        .font(.body)
-                        .padding()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.orange.opacity(0.1))
-                        .cornerRadius(8)
+                        Text(generatedHint)
+                            .font(.body)
+                            .padding()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                Color.blue.opacity(0.08),
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            )
+                    }
                 }
-            }
 
-            Spacer()
-
-            Button("Close") {
-                showHintModal = false
-                problemDescription = ""
-                generatedHint = ""
+                Button("Close") {
+                    showHintModal = false
+                    problemDescription = ""
+                    generatedHint = ""
+                }
+                .buttonStyle(.bordered)
             }
-            .foregroundColor(.secondary)
+            .padding()
         }
-        .padding()
-        .frame(width: 400, height: 500)
+        .frame(width: 360, height: 480)
     }
 
     private func generateHint() {
@@ -259,8 +251,10 @@ private struct StreakBadge: View {
                 .foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(color.opacity(0.1))
-        .cornerRadius(8)
+        .padding(.vertical, 10)
+        .background(
+            Color.primary.opacity(0.04),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
     }
 }

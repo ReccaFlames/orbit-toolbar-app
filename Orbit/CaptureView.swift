@@ -11,6 +11,7 @@ struct CaptureView: View {
     @State private var brainDumpText = ""
     @State private var isLoading = false
     @State private var statusMessage = ""
+    @State private var hasCaptureError = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -30,19 +31,17 @@ struct CaptureView: View {
                             .scaleEffect(0.8)
                     }
                     Text(isLoading ? "Processing..." : "Capture & Process")
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.blue)
-                .foregroundColor(.white)
-                .cornerRadius(8)
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(brainDumpText.isEmpty || isLoading)
 
             if !statusMessage.isEmpty {
                 Text(statusMessage)
                     .font(.caption)
-                    .foregroundColor(.green)
+                    .foregroundStyle(hasCaptureError ? .red : .green)
             }
 
             Spacer()
@@ -53,6 +52,7 @@ struct CaptureView: View {
     private func submitBrainDump() {
         isLoading = true
         statusMessage = ""
+        hasCaptureError = false
 
         Task {
             do {
@@ -64,6 +64,7 @@ struct CaptureView: View {
                 statusMessage = ""
             } catch {
                 statusMessage = "✗ Error: \(error.localizedDescription)"
+                hasCaptureError = true
             }
             isLoading = false
         }

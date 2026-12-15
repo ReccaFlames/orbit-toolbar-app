@@ -57,7 +57,8 @@ struct ContentView: View {
                     Label("Dates", systemImage: "heart.fill")
                 }
         }
-        .frame(width: 380, height: 500)
+        .frame(width: 400, height: 500)
+        .tint(.blue)
         .onAppear {
             Task {
                 await viewModel.checkEnergyStatus()
