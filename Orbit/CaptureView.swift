@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import AppKit
 
 struct CaptureView: View {
     let onCapture: (String) async throws -> Void
@@ -18,6 +19,8 @@ struct CaptureView: View {
     @State private var isLoading = false
     @State private var statusMessage = ""
     @State private var hasCaptureError = false
+
+    private let maximumCharacterCount = 850
 
     var body: some View {
         VStack(spacing: 0) {
@@ -50,26 +53,20 @@ struct CaptureView: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(OrbitPalette.blue.opacity(0.55), lineWidth: 1.2)
 
-                TextEditor(text: $brainDumpText)
-                    .font(.system(size: 15))
-                    .scrollContentBackground(.hidden)
+                CaptureTextEditor(text: $brainDumpText, maximumCharacterCount: maximumCharacterCount)
                     .padding(8)
                     .frame(height: 116)
-                    .accessibilityLabel("Thoughts to capture")
-                    .onChange(of: brainDumpText) { _, text in
-                        if text.count > 850 {
-                            brainDumpText = String(text.prefix(850))
+                    .overlay(alignment: .topLeading) {
+                        if brainDumpText.isEmpty {
+                            Text("What’s on your mind?")
+                                .font(.system(size: 15))
+                                .foregroundStyle(OrbitPalette.muted.opacity(0.75))
+                                .padding(.leading, 13)
+                                .padding(.top, 8)
+                                .allowsHitTesting(false)
                         }
                     }
-
-                if brainDumpText.isEmpty {
-                    Text("What’s on your mind?")
-                        .font(.system(size: 15))
-                        .foregroundStyle(OrbitPalette.muted.opacity(0.75))
-                        .padding(.leading, 14)
-                        .padding(.top, 16)
-                        .allowsHitTesting(false)
-                }
+                    .accessibilityLabel("Thoughts to capture")
             }
             .frame(height: 132)
             .padding(.top, 12)
@@ -82,7 +79,7 @@ struct CaptureView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(OrbitPalette.muted)
                 Spacer()
-                Text("\(brainDumpText.count)/850")
+                Text("\(brainDumpText.count)/\(maximumCharacterCount)")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(OrbitPalette.muted)
             }
@@ -208,5 +205,97 @@ struct CaptureView: View {
                 isLoading = false
             }
         }
+    }
+}
+
+private struct CaptureTextEditor: NSViewRepresentable {
+    @Binding var text: String
+    let maximumCharacterCount: Int
+
+    fileprivate func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, maximumCharacterCount: maximumCharacterCount)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+        scrollView.scrollerStyle = .overlay
+
+        let textView = NSTextView()
+        textView.drawsBackground = false
+        textView.isRichText = false
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.minSize = NSSize(width: 0, height: 0)
+        textView.maxSize = NSSize(
+            width: CGFloat.greatestFiniteMagnitude,
+            height: CGFloat.greatestFiniteMagnitude
+        )
+        textView.textContainerInset = NSSize(width: 5, height: 0)
+        textView.textContainer?.containerSize = NSSize(
+            width: CGFloat.greatestFiniteMagnitude,
+            height: CGFloat.greatestFiniteMagnitude
+        )
+        textView.textContainer?.widthTracksTextView = true
+        textView.font = .systemFont(ofSize: 15)
+        textView.textColor = NSColor(OrbitPalette.ink)
+        textView.string = text
+        textView.delegate = context.coordinator
+        scrollView.documentView = textView
+        scrollView.verticalScroller = CaptureVerticalScroller()
+
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.text = $text
+        context.coordinator.maximumCharacterCount = maximumCharacterCount
+
+        guard let textView = scrollView.documentView as? NSTextView else {
+            preconditionFailure("CaptureTextEditor must contain an NSTextView")
+        }
+
+        if textView.string != text {
+            textView.string = text
+        }
+    }
+
+    fileprivate final class Coordinator: NSObject, NSTextViewDelegate {
+        var text: Binding<String>
+        var maximumCharacterCount: Int
+
+        init(text: Binding<String>, maximumCharacterCount: Int) {
+            self.text = text
+            self.maximumCharacterCount = maximumCharacterCount
+        }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+
+            let currentText = textView.string
+            let limitedText = String(currentText.prefix(maximumCharacterCount))
+            if limitedText != currentText {
+                let selection = textView.selectedRange()
+                textView.string = limitedText
+                let end = (limitedText as NSString).length
+                textView.setSelectedRange(NSRange(location: min(selection.location, end), length: 0))
+            }
+            text.wrappedValue = limitedText
+        }
+    }
+}
+
+private final class CaptureVerticalScroller: NSScroller {
+    override func drawKnob() {
+        let knob = rect(for: .knob).insetBy(dx: 1.5, dy: 1.5)
+        guard !knob.isEmpty else { return }
+
+        NSColor(calibratedRed: 0.35, green: 0.40, blue: 0.36, alpha: 0.65).setFill()
+        NSBezierPath(roundedRect: knob, xRadius: knob.width / 2, yRadius: knob.width / 2).fill()
     }
 }
